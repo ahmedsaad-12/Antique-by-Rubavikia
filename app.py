@@ -10,13 +10,14 @@ from datetime import timedelta
 from functools import wraps
 
 from flask import (
-    Flask, g, request, redirect, session, url_for, abort, render_template, flash,
+    Flask, g, request, redirect, session, url_for, abort, render_template,
 )
 
 # ---------- إعدادات ----------
 SECRET_KEY = os.getenv("SECRET_KEY")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
 DB_PATH = os.getenv("DB_PATH", "antiques.db")
+STORE_WHATSAPP = os.getenv("STORE_WHATSAPP", "").strip()
 
 if not SECRET_KEY:
     raise RuntimeError("SECRET_KEY environment variable must be set")
@@ -65,20 +66,47 @@ def init_db():
                 description TEXT NOT NULL,
                 price TEXT NOT NULL,
                 image TEXT NOT NULL DEFAULT '',
-                images TEXT NOT NULL DEFAULT '[]'
+                images TEXT NOT NULL DEFAULT '[]',
+                ownership TEXT NOT NULL DEFAULT 'store',
+                cost_price REAL NOT NULL DEFAULT 0,
+                seller_name TEXT NOT NULL DEFAULT '',
+                seller_phone TEXT NOT NULL DEFAULT '',
+                seller_payout REAL NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'available'
             )
         """)
         cols = [r[1] for r in conn.execute("PRAGMA table_info(products)")]
-        if "image" not in cols:
-            conn.execute("ALTER TABLE products ADD COLUMN image TEXT NOT NULL DEFAULT ''")
-        if "images" not in cols:
-            conn.execute("ALTER TABLE products ADD COLUMN images TEXT NOT NULL DEFAULT '[]'")
+        additions = {
+            "image": "TEXT NOT NULL DEFAULT ''",
+            "images": "TEXT NOT NULL DEFAULT '[]'",
+            "ownership": "TEXT NOT NULL DEFAULT 'store'",
+            "cost_price": "REAL NOT NULL DEFAULT 0",
+            "seller_name": "TEXT NOT NULL DEFAULT ''",
+            "seller_phone": "TEXT NOT NULL DEFAULT ''",
+            "seller_payout": "REAL NOT NULL DEFAULT 0",
+            "status": "TEXT NOT NULL DEFAULT 'available'",
+        }
+        for col, definition in additions.items():
+            if col not in cols:
+                conn.execute(f"ALTER TABLE products ADD COLUMN {col} {definition}")
 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS knowledge (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 title TEXT NOT NULL,
                 content TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS orders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                product_id INTEGER NOT NULL,
+                buyer_name TEXT NOT NULL,
+                buyer_phone TEXT NOT NULL,
+                buyer_note TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'pending',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(product_id) REFERENCES products(id)
             )
         """)
         conn.commit()
@@ -142,6 +170,13 @@ def parse_images(row):
     if not imgs and row["image"]:
         imgs = [row["image"]]
     return imgs
+
+
+def parse_number(text):
+    if not text:
+        return 0.0
+    nums = re.findall(r"\d+(?:\.\d+)?", str(text).replace(",", ""))
+    return float(nums[0]) if nums else 0.0
 
 
 def prepare_products(rows):
@@ -226,14 +261,21 @@ def answer_customer(question: str) -> str:
     conn = get_db()
     candidates = []
 
-    for row in conn.execute("SELECT name, description, price FROM products"):
+    for row in conn.execute("SELECT name, description, price, status FROM products"):
         score = len(q & tokens(f"{row['name']} {row['description']}"))
         if score:
+            status_ar = {
+                "available": "متاحة للطلب",
+                "reserved": "محجوزة حالياً",
+                "sold": "تم بيعها",
+            }.get(row["status"], row["status"])
             candidates.append((
                 score,
                 f"القطعة: {row['name']}\n"
                 f"الوصف: {row['description']}\n"
-                f"السعر: {row['price']}",
+                f"السعر: {row['price']}\n"
+                f"الحالة: {status_ar}\n"
+                f"للشراء أو الحجز يرجى استخدام زر «احجز / اطلب القطعة» داخل المتجر.",
             ))
 
     for row in conn.execute("SELECT title, content FROM knowledge"):
@@ -242,7 +284,7 @@ def answer_customer(question: str) -> str:
             candidates.append((score, f"{row['title']}\n{row['content']}"))
 
     if not candidates:
-        return "لم أجد هذه المعلومة في بيانات المتجر بعد. يُرجى التواصل مع المدير للتأكد."
+        return "لم أجد هذه المعلومة في بيانات المتجر بعد. الشراء والتعامل يتم حصريًا من خلال المتجر."
 
     candidates.sort(key=lambda x: x[0], reverse=True)
     best = candidates[0][0]
@@ -253,13 +295,13 @@ def answer_customer(question: str) -> str:
     return "وجدت أكثر من احتمال:\n\n" + "\n\n---\n\n".join(c[1] for c in top[:3])
 
 
-# ---------- المسارات ----------
+# ---------- المسارات العامة ----------
 @app.get("/")
 def home():
     conn = get_db()
     rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
     products = prepare_products(rows)
-    return render_template("home.html", products=products, answer="", question="")
+    return render_template("home.html", products=products, answer="", question="", msg="")
 
 
 @app.post("/ask")
@@ -270,9 +312,43 @@ def ask():
     conn = get_db()
     rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
     products = prepare_products(rows)
-    return render_template("home.html", products=products, answer=answer, question=question)
+    return render_template("home.html", products=products, answer=answer, question=question, msg="")
 
 
+@app.post("/order/<int:product_id>")
+@csrf_protect
+def place_order(product_id):
+    conn = get_db()
+    product = conn.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
+    if not product:
+        abort(404)
+    if product["status"] != "available":
+        return redirect(url_for("home"))
+
+    buyer_name = (request.form.get("buyer_name") or "").strip()[:150]
+    buyer_phone = (request.form.get("buyer_phone") or "").strip()[:50]
+    buyer_note = (request.form.get("buyer_note") or "").strip()[:500]
+
+    if buyer_name and buyer_phone:
+        conn.execute(
+            "INSERT INTO orders (product_id, buyer_name, buyer_phone, buyer_note) VALUES (?, ?, ?, ?)",
+            (product_id, buyer_name, buyer_phone, buyer_note),
+        )
+        conn.execute("UPDATE products SET status = 'reserved' WHERE id = ?", (product_id,))
+        conn.commit()
+
+    rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+    products = prepare_products(rows)
+    return render_template(
+        "home.html",
+        products=products,
+        answer="",
+        question="",
+        msg="تم إرسال طلب الحجز بنجاح. سيتواصل معك المتجر قريبًا لتأكيد التفاصيل.",
+    )
+
+
+# ---------- إدارة ----------
 @app.route("/admin/login", methods=["GET", "POST"])
 @csrf_protect
 def login():
@@ -317,6 +393,11 @@ def admin():
             name = (request.form.get("name") or "").strip()[:200]
             description = (request.form.get("description") or "").strip()[:MAX_FIELD]
             price = (request.form.get("price") or "").strip()[:100]
+            ownership = request.form.get("ownership", "store")
+            cost_price = request.form.get("cost_price", type=float) or 0.0
+            seller_name = (request.form.get("seller_name") or "").strip()[:150]
+            seller_phone = (request.form.get("seller_phone") or "").strip()[:50]
+            seller_payout = request.form.get("seller_payout", type=float) or 0.0
 
             if name and description and price:
                 files = [f for f in request.files.getlist("images") if f and f.filename]
@@ -334,17 +415,23 @@ def admin():
                 if invalid:
                     for fn in saved_files:
                         delete_image_file(fn)
-                    message = "إحدى الصور بصيغة غير مدعومة. استخدم PNG أو JPG أو WEBP."
+                    message = "إحدى الصور بصيغة غير مدعومة."
                 else:
                     cover = saved_files[0] if saved_files else ""
                     conn.execute(
-                        "INSERT INTO products (name, description, price, image, images) VALUES (?, ?, ?, ?, ?)",
-                        (name, description, price, cover, json.dumps(saved_files, ensure_ascii=False)),
+                        """INSERT INTO products
+                        (name, description, price, image, images, ownership, cost_price, seller_name, seller_phone, seller_payout)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (
+                            name, description, price, cover,
+                            json.dumps(saved_files, ensure_ascii=False),
+                            ownership, cost_price, seller_name, seller_phone, seller_payout,
+                        ),
                     )
                     conn.commit()
                     message = "تمت إضافة القطعة بنجاح."
             else:
-                message = "يرجى تعبئة جميع حقول القطعة."
+                message = "يرجى تعبئة الحقول الأساسية."
 
         elif action == "edit_product":
             pid = request.form.get("product_id", type=int)
@@ -355,43 +442,52 @@ def admin():
                 name = (request.form.get("name") or "").strip()[:200]
                 description = (request.form.get("description") or "").strip()[:MAX_FIELD]
                 price = (request.form.get("price") or "").strip()[:100]
+                ownership = request.form.get("ownership", row["ownership"])
+                cost_price = request.form.get("cost_price", type=float) or 0.0
+                seller_name = (request.form.get("seller_name") or "").strip()[:150]
+                seller_phone = (request.form.get("seller_phone") or "").strip()[:50]
+                seller_payout = request.form.get("seller_payout", type=float) or 0.0
 
-                if not (name and description and price):
-                    message = "يرجى تعبئة جميع حقول القطعة."
-                else:
-                    current_images = parse_images(row)
-                    remove_set = set(request.form.getlist("remove_images"))
-                    kept = []
-                    for img in current_images:
-                        if img in remove_set:
-                            delete_image_file(img)
-                        else:
-                            kept.append(img)
-
-                    files = [f for f in request.files.getlist("images") if f and f.filename]
-                    invalid = False
-                    added = []
-                    for f in files:
-                        saved = save_product_image(f)
-                        if saved is None:
-                            invalid = True
-                            break
-                        if saved:
-                            added.append(saved)
-
-                    if invalid:
-                        for fn in added:
-                            delete_image_file(fn)
-                        message = "إحدى الصور الجديدة بصيغة غير مدعومة."
+                current_images = parse_images(row)
+                remove_set = set(request.form.getlist("remove_images"))
+                kept = []
+                for img in current_images:
+                    if img in remove_set:
+                        delete_image_file(img)
                     else:
-                        final_images = kept + added
-                        cover = final_images[0] if final_images else ""
-                        conn.execute(
-                            "UPDATE products SET name=?, description=?, price=?, image=?, images=? WHERE id=?",
-                            (name, description, price, cover, json.dumps(final_images, ensure_ascii=False), pid),
-                        )
-                        conn.commit()
-                        message = "تم تحديث القطعة بنجاح."
+                        kept.append(img)
+
+                files = [f for f in request.files.getlist("images") if f and f.filename]
+                invalid = False
+                added = []
+                for f in files:
+                    saved = save_product_image(f)
+                    if saved is None:
+                        invalid = True
+                        break
+                    if saved:
+                        added.append(saved)
+
+                if invalid:
+                    for fn in added:
+                        delete_image_file(fn)
+                    message = "إحدى الصور الجديدة بصيغة غير مدعومة."
+                else:
+                    final_images = kept + added
+                    cover = final_images[0] if final_images else ""
+                    conn.execute(
+                        """UPDATE products SET
+                        name=?, description=?, price=?, image=?, images=?,
+                        ownership=?, cost_price=?, seller_name=?, seller_phone=?, seller_payout=?
+                        WHERE id=?""",
+                        (
+                            name, description, price, cover,
+                            json.dumps(final_images, ensure_ascii=False),
+                            ownership, cost_price, seller_name, seller_phone, seller_payout, pid,
+                        ),
+                    )
+                    conn.commit()
+                    message = "تم تحديث القطعة."
 
         elif action == "delete_product":
             pid = request.form.get("product_id", type=int)
@@ -399,38 +495,49 @@ def admin():
             if row:
                 for img in parse_images(row):
                     delete_image_file(img)
+                conn.execute("DELETE FROM orders WHERE product_id = ?", (pid,))
                 conn.execute("DELETE FROM products WHERE id = ?", (pid,))
                 conn.commit()
                 message = "تم حذف القطعة."
-            else:
-                message = "القطعة غير موجودة."
+
+        elif action == "product_status":
+            pid = request.form.get("product_id", type=int)
+            status = request.form.get("status", "available")
+            if status in ("available", "reserved", "sold"):
+                conn.execute("UPDATE products SET status = ? WHERE id = ?", (status, pid))
+                conn.commit()
+                message = "تم تغيير حالة القطعة."
+
+        elif action == "order_status":
+            oid = request.form.get("order_id", type=int)
+            status = request.form.get("status", "pending")
+            if status in ("pending", "confirmed", "cancelled", "completed"):
+                conn.execute("UPDATE orders SET status = ? WHERE id = ?", (status, oid))
+                if status == "completed":
+                    row = conn.execute("SELECT product_id FROM orders WHERE id = ?", (oid,)).fetchone()
+                    if row:
+                        conn.execute("UPDATE products SET status = 'sold' WHERE id = ?", (row["product_id"],))
+                conn.commit()
+                message = "تم تحديث حالة الطلب."
 
         elif action == "knowledge":
             title = (request.form.get("title") or "").strip()[:200]
             content = (request.form.get("content") or "").strip()[:MAX_FIELD]
             if title and content:
-                conn.execute(
-                    "INSERT INTO knowledge (title, content) VALUES (?, ?)",
-                    (title, content),
-                )
+                conn.execute("INSERT INTO knowledge (title, content) VALUES (?, ?)", (title, content))
                 conn.commit()
-                message = "تمت إضافة المعلومة إلى قاعدة معرفة الوكيل."
+                message = "تمت إضافة المعلومة."
             else:
-                message = "يرجى تعبئة عنوان المعلومة ومحتواها."
+                message = "يرجى تعبئة العنوان والمحتوى."
 
         elif action == "edit_knowledge":
             nid = request.form.get("note_id", type=int)
             title = (request.form.get("title") or "").strip()[:200]
             content = (request.form.get("content") or "").strip()[:MAX_FIELD]
             if title and content:
-                conn.execute(
-                    "UPDATE knowledge SET title=?, content=? WHERE id=?",
-                    (title, content, nid),
-                )
+                conn.execute("UPDATE knowledge SET title=?, content=? WHERE id=?", (title, content, nid))
                 conn.commit()
                 message = "تم تحديث المعلومة."
-            else:
-                message = "يرجى تعبئة عنوان المعلومة ومحتواها."
 
         elif action == "delete_knowledge":
             nid = request.form.get("note_id", type=int)
@@ -453,25 +560,4 @@ def admin():
         if row:
             edit_note_data = dict(row)
 
-    rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
-    products = prepare_products(rows)
-    notes = conn.execute("SELECT * FROM knowledge ORDER BY id DESC").fetchall()
-    return render_template(
-        "admin.html",
-        products=products,
-        notes=notes,
-        message=message,
-        edit_product_data=edit_product_data,
-        edit_note_data=edit_note_data,
-    )
-
-
-@app.errorhandler(413)
-def too_large(e):
-    return "حجم الملفات أكبر من المسموح (40 ميجا). اختر صورًا أقل أو أصغر.", 413
-
-
-init_db()
-
-if __name__ == "__main__":
-    app.run(debug=os.getenv("FLASK_DEBUG") == "1")
+    rows = conn.execute("
