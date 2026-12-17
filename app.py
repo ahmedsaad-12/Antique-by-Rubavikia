@@ -10,7 +10,7 @@ from datetime import timedelta
 from functools import wraps
 
 from flask import (
-    Flask, g, request, redirect, session, url_for, abort, render_template,
+    Flask, g, request, redirect, session, url_for, abort, render_template, flash,
 )
 
 # ---------- إعدادات ----------
@@ -30,7 +30,7 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.getenv("HTTPS", "0") == "1",
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
-    MAX_CONTENT_LENGTH=40 * 1024 * 1024,  # 40 MB للسماح برفع عدة صور معًا
+    MAX_CONTENT_LENGTH=40 * 1024 * 1024,
 )
 
 MAX_FIELD = 2000
@@ -91,8 +91,19 @@ def allowed_file(filename: str) -> bool:
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXT
 
 
+def delete_image_file(filename: str):
+    if not filename:
+        return
+    safe = os.path.basename(filename)
+    path = os.path.join(UPLOAD_FOLDER, safe)
+    try:
+        if os.path.isfile(path):
+            os.remove(path)
+    except OSError:
+        pass
+
+
 def save_product_image(file_storage):
-    """ترجع اسم الملف المحفوظ، أو '' لو مفيش صورة، أو None لو الامتداد غير مسموح."""
     if not file_storage or not file_storage.filename:
         return ""
     if not allowed_file(file_storage.filename):
@@ -121,20 +132,23 @@ def save_product_image(file_storage):
     return filename
 
 
+def parse_images(row):
+    try:
+        imgs = json.loads(row["images"] or "[]")
+    except Exception:
+        imgs = []
+    if not isinstance(imgs, list):
+        imgs = []
+    if not imgs and row["image"]:
+        imgs = [row["image"]]
+    return imgs
+
+
 def prepare_products(rows):
-    """يحوّل صفوف قاعدة البيانات لقوائم صور جاهزة للعرض."""
     result = []
     for row in rows:
         item = dict(row)
-        try:
-            imgs = json.loads(item.get("images") or "[]")
-        except Exception:
-            imgs = []
-        if not isinstance(imgs, list):
-            imgs = []
-        if not imgs and item.get("image"):
-            imgs = [item["image"]]
-        item["img_list"] = imgs
+        item["img_list"] = parse_images(row)
         result.append(item)
     return result
 
@@ -305,8 +319,7 @@ def admin():
             price = (request.form.get("price") or "").strip()[:100]
 
             if name and description and price:
-                files = request.files.getlist("images")
-                files = [f for f in files if f and f.filename]
+                files = [f for f in request.files.getlist("images") if f and f.filename]
                 saved_files = []
                 invalid = False
 
@@ -319,12 +332,8 @@ def admin():
                         saved_files.append(saved)
 
                 if invalid:
-                    # نظّف الملفات اللي اتحفظت قبل الخطأ
                     for fn in saved_files:
-                        try:
-                            os.remove(os.path.join(UPLOAD_FOLDER, fn))
-                        except OSError:
-                            pass
+                        delete_image_file(fn)
                     message = "إحدى الصور بصيغة غير مدعومة. استخدم PNG أو JPG أو WEBP."
                 else:
                     cover = saved_files[0] if saved_files else ""
@@ -336,6 +345,65 @@ def admin():
                     message = "تمت إضافة القطعة بنجاح."
             else:
                 message = "يرجى تعبئة جميع حقول القطعة."
+
+        elif action == "edit_product":
+            pid = request.form.get("product_id", type=int)
+            row = conn.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone()
+            if not row:
+                message = "القطعة غير موجودة."
+            else:
+                name = (request.form.get("name") or "").strip()[:200]
+                description = (request.form.get("description") or "").strip()[:MAX_FIELD]
+                price = (request.form.get("price") or "").strip()[:100]
+
+                if not (name and description and price):
+                    message = "يرجى تعبئة جميع حقول القطعة."
+                else:
+                    current_images = parse_images(row)
+                    remove_set = set(request.form.getlist("remove_images"))
+                    kept = []
+                    for img in current_images:
+                        if img in remove_set:
+                            delete_image_file(img)
+                        else:
+                            kept.append(img)
+
+                    files = [f for f in request.files.getlist("images") if f and f.filename]
+                    invalid = False
+                    added = []
+                    for f in files:
+                        saved = save_product_image(f)
+                        if saved is None:
+                            invalid = True
+                            break
+                        if saved:
+                            added.append(saved)
+
+                    if invalid:
+                        for fn in added:
+                            delete_image_file(fn)
+                        message = "إحدى الصور الجديدة بصيغة غير مدعومة."
+                    else:
+                        final_images = kept + added
+                        cover = final_images[0] if final_images else ""
+                        conn.execute(
+                            "UPDATE products SET name=?, description=?, price=?, image=?, images=? WHERE id=?",
+                            (name, description, price, cover, json.dumps(final_images, ensure_ascii=False), pid),
+                        )
+                        conn.commit()
+                        message = "تم تحديث القطعة بنجاح."
+
+        elif action == "delete_product":
+            pid = request.form.get("product_id", type=int)
+            row = conn.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone()
+            if row:
+                for img in parse_images(row):
+                    delete_image_file(img)
+                conn.execute("DELETE FROM products WHERE id = ?", (pid,))
+                conn.commit()
+                message = "تم حذف القطعة."
+            else:
+                message = "القطعة غير موجودة."
 
         elif action == "knowledge":
             title = (request.form.get("title") or "").strip()[:200]
@@ -350,10 +418,52 @@ def admin():
             else:
                 message = "يرجى تعبئة عنوان المعلومة ومحتواها."
 
+        elif action == "edit_knowledge":
+            nid = request.form.get("note_id", type=int)
+            title = (request.form.get("title") or "").strip()[:200]
+            content = (request.form.get("content") or "").strip()[:MAX_FIELD]
+            if title and content:
+                conn.execute(
+                    "UPDATE knowledge SET title=?, content=? WHERE id=?",
+                    (title, content, nid),
+                )
+                conn.commit()
+                message = "تم تحديث المعلومة."
+            else:
+                message = "يرجى تعبئة عنوان المعلومة ومحتواها."
+
+        elif action == "delete_knowledge":
+            nid = request.form.get("note_id", type=int)
+            conn.execute("DELETE FROM knowledge WHERE id = ?", (nid,))
+            conn.commit()
+            message = "تم حذف المعلومة."
+
+    edit_product_data = None
+    edit_product_id = request.args.get("edit_product", type=int)
+    if edit_product_id:
+        row = conn.execute("SELECT * FROM products WHERE id = ?", (edit_product_id,)).fetchone()
+        if row:
+            edit_product_data = dict(row)
+            edit_product_data["img_list"] = parse_images(row)
+
+    edit_note_data = None
+    edit_note_id = request.args.get("edit_note", type=int)
+    if edit_note_id:
+        row = conn.execute("SELECT * FROM knowledge WHERE id = ?", (edit_note_id,)).fetchone()
+        if row:
+            edit_note_data = dict(row)
+
     rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
     products = prepare_products(rows)
     notes = conn.execute("SELECT * FROM knowledge ORDER BY id DESC").fetchall()
-    return render_template("admin.html", products=products, notes=notes, message=message)
+    return render_template(
+        "admin.html",
+        products=products,
+        notes=notes,
+        message=message,
+        edit_product_data=edit_product_data,
+        edit_note_data=edit_note_data,
+    )
 
 
 @app.errorhandler(413)
