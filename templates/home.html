@@ -6,58 +6,44 @@
 <title>متجر الإنتيكات | Antique by Rubavikia</title>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-  :root{
-    --bg:#0f0e0c; --panel:#1a1815; --panel-2:#22201b;
-    --gold:#c9a86a; --gold-light:#e6cfa1; --text:#f4efe6;
-    --muted:#a89f91; --border:#2f2a22;
-  }
+  :root{--bg:#0f0e0c;--panel:#1a1815;--panel-2:#22201b;--gold:#c9a86a;--gold-light:#e6cfa1;--text:#f4efe6;--muted:#a89f91;--border:#2f2a22}
   *{box-sizing:border-box}
-  body{margin:0; font-family:'Tajawal',Arial,sans-serif; background:radial-gradient(circle at top,#1c1813 0%,var(--bg) 55%); color:var(--text); min-height:100vh}
-  a{color:var(--gold-light); text-decoration:none}
-  .wrap{max-width:1100px; margin:0 auto; padding:0 20px}
-
-  header{border-bottom:1px solid var(--border); background:rgba(15,14,12,.85); backdrop-filter:blur(8px); position:sticky; top:0; z-index:10}
-  .nav{display:flex; align-items:center; justify-content:space-between; padding:16px 0}
-  .brand{display:flex; align-items:center; gap:10px; font-weight:800; font-size:1.25rem}
-  .brand .mark{width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,var(--gold),#7c5f2e); display:grid; place-items:center; color:#1a1408; font-weight:900}
-  .nav a.admin-link{border:1px solid var(--border); padding:8px 14px; border-radius:999px; color:var(--muted); font-size:.9rem}
-  .nav a.admin-link:hover{border-color:var(--gold); color:var(--gold-light)}
-
-  .hero{padding:48px 0 28px; text-align:center}
-  .hero h1{font-size:clamp(1.8rem,5vw,2.7rem); margin:0 0 10px; color:var(--gold-light); font-weight:800}
-  .hero p{color:var(--muted); margin:0}
-
-  .notice{background:#1f2a1d; border:1px solid #3c5a36; color:#cfe8c7; padding:12px 16px; border-radius:12px; margin:16px 0}
-
-  .section-title{display:flex; align-items:center; gap:12px; margin:32px 0 18px; font-size:1.3rem; color:var(--gold-light)}
-  .section-title::after{content:""; flex:1; height:1px; background:linear-gradient(to left,var(--border),transparent)}
-
-  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:22px}
-  .card{background:linear-gradient(180deg,var(--panel-2),var(--panel)); border:1px solid var(--border); border-radius:16px; overflow:hidden; display:flex; flex-direction:column}
-  .thumb{aspect-ratio:4/3; background:radial-gradient(circle at center,#2a2217 0%,#12100d 75%); display:grid; place-items:center; overflow:hidden; position:relative}
-  .thumb img.main-img{width:100%; height:100%; object-fit:cover}
-  .thumb .placeholder{color:#5c5240; font-size:.95rem; padding:20px}
-  .badge{position:absolute; top:10px; right:10px; padding:4px 10px; border-radius:999px; font-size:.78rem; font-weight:700}
-  .badge.available{background:#1f3a24; color:#a9e6b8; border:1px solid #35623d}
-  .badge.reserved{background:#3a2f1a; color:#f0d59c; border:1px solid #6a5528}
-  .badge.sold{background:#3a1f1a; color:#f0b4a4; border:1px solid #6a332a}
-
-  .thumbs{display:flex; gap:6px; padding:8px; background:#14120f; border-bottom:1px solid var(--border); overflow-x:auto}
-  .thumbs img{width:52px; height:52px; object-fit:cover; border-radius:8px; border:1px solid var(--border); cursor:pointer; flex:0 0 auto}
-  .card-body{padding:16px; display:flex; flex-direction:column; gap:8px; flex:1}
-  .card-body h3{margin:0; font-size:1.12rem; color:var(--gold-light)}
-  .card-body p{margin:0; color:var(--muted); font-size:.93rem; line-height:1.6; flex:1}
-  .price{margin-top:8px; font-weight:700; color:var(--gold); font-size:1.05rem; padding-top:10px; border-top:1px dashed var(--border)}
-
-  .order-form{margin-top:10px; border-top:1px solid var(--border); padding-top:10px}
-  .order-form input{width:100%; box-sizing:border-box; margin-bottom:8px; padding:9px 11px; background:#12100d; color:var(--text); border:1px solid var(--border); border-radius:9px; font-family:inherit; font-size:.9rem}
-  .btn-order{width:100%; padding:10px; border:none; border-radius:999px; background:linear-gradient(135deg,var(--gold),#9c7c3e); color:#1a1408; font-weight:700; font-family:inherit; cursor:pointer}
-
-  .ask-box{background:linear-gradient(180deg,var(--panel-2),var(--panel)); border:1px solid var(--border); border-radius:18px; padding:22px}
-  .ask-box textarea{width:100%; min-height:90px; resize:vertical; background:#12100d; color:var(--text); border:1px solid var(--border); border-radius:12px; padding:12px 14px; font-family:inherit; font-size:1rem; outline:none}
-  .btn{display:inline-block; margin-top:12px; padding:11px 22px; border-radius:999px; border:none; cursor:pointer; font-family:inherit; font-weight:700; background:linear-gradient(135deg,var(--gold),#9c7c3e); color:#1a1408}
-  .answer{margin-top:18px; background:#14120f; border:1px solid #3a3020; border-radius:12px; padding:16px; white-space:pre-wrap; line-height:1.8; color:var(--gold-light)}
-  footer{margin-top:50px; border-top:1px solid var(--border); padding:22px 0; text-align:center; color:#6e6455; font-size:.88rem}
+  body{margin:0;font-family:'Tajawal',Arial,sans-serif;background:radial-gradient(circle at top,#1c1813 0%,var(--bg) 55%);color:var(--text);min-height:100vh}
+  a{color:var(--gold-light);text-decoration:none}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+  header{border-bottom:1px solid var(--border);background:rgba(15,14,12,.85);backdrop-filter:blur(8px);position:sticky;top:0;z-index:10}
+  .nav{display:flex;align-items:center;justify-content:space-between;padding:16px 0}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.25rem}
+  .brand .mark{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#7c5f2e);display:grid;place-items:center;color:#1a1408;font-weight:900}
+  .nav a.admin-link{border:1px solid var(--border);padding:8px 14px;border-radius:999px;color:var(--muted);font-size:.9rem}
+  .hero{padding:48px 0 28px;text-align:center}
+  .hero h1{font-size:clamp(1.8rem,5vw,2.7rem);margin:0 0 10px;color:var(--gold-light);font-weight:800}
+  .hero p{color:var(--muted);margin:0}
+  .notice{background:#1f2a1d;border:1px solid #3c5a36;color:#cfe8c7;padding:12px 16px;border-radius:12px;margin:16px 0}
+  .section-title{display:flex;align-items:center;gap:12px;margin:32px 0 18px;font-size:1.3rem;color:var(--gold-light)}
+  .section-title::after{content:"";flex:1;height:1px;background:linear-gradient(to left,var(--border),transparent)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:22px}
+  .card{background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--border);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+  .thumb{aspect-ratio:4/3;background:radial-gradient(circle at center,#2a2217 0%,#12100d 75%);display:grid;place-items:center;overflow:hidden;position:relative}
+  .thumb img.main-img{width:100%;height:100%;object-fit:cover}
+  .badge{position:absolute;top:10px;right:10px;padding:4px 10px;border-radius:999px;font-size:.78rem;font-weight:700}
+  .badge.available{background:#1f3a24;color:#a9e6b8;border:1px solid #35623d}
+  .badge.reserved{background:#3a2f1a;color:#f0d59c;border:1px solid #6a5528}
+  .badge.sold{background:#3a1f1a;color:#f0b4a4;border:1px solid #6a332a}
+  .thumbs{display:flex;gap:6px;padding:8px;background:#14120f;border-bottom:1px solid var(--border);overflow-x:auto}
+  .thumbs img{width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--border);cursor:pointer;flex:0 0 auto}
+  .card-body{padding:16px;display:flex;flex-direction:column;gap:8px;flex:1}
+  .card-body h3{margin:0;font-size:1.12rem;color:var(--gold-light)}
+  .card-body p{margin:0;color:var(--muted);font-size:.93rem;line-height:1.6;flex:1}
+  .price{margin-top:8px;font-weight:700;color:var(--gold);font-size:1.05rem;padding-top:10px;border-top:1px dashed var(--border)}
+  .order-form{margin-top:10px;border-top:1px solid var(--border);padding-top:10px}
+  .order-form input{width:100%;margin-bottom:8px;padding:9px 11px;background:#12100d;color:var(--text);border:1px solid var(--border);border-radius:9px;font-family:inherit;font-size:.9rem}
+  .btn-order{width:100%;padding:10px;border:none;border-radius:999px;background:linear-gradient(135deg,var(--gold),#9c7c3e);color:#1a1408;font-weight:700;font-family:inherit;cursor:pointer}
+  .ask-box{background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--border);border-radius:18px;padding:22px}
+  .ask-box textarea{width:100%;min-height:90px;resize:vertical;background:#12100d;color:var(--text);border:1px solid var(--border);border-radius:12px;padding:12px 14px;font-family:inherit;font-size:1rem;outline:none}
+  .btn{display:inline-block;margin-top:12px;padding:11px 22px;border-radius:999px;border:none;cursor:pointer;font-family:inherit;font-weight:700;background:linear-gradient(135deg,var(--gold),#9c7c3e);color:#1a1408}
+  .answer{margin-top:18px;background:#14120f;border:1px solid #3a3020;border-radius:12px;padding:16px;white-space:pre-wrap;line-height:1.8;color:var(--gold-light)}
+  footer{margin-top:50px;border-top:1px solid var(--border);padding:22px 0;text-align:center;color:#6e6455;font-size:.88rem}
 </style>
 </head>
 <body>
@@ -67,15 +53,12 @@
     <a class="admin-link" href="/admin">لوحة الإدارة</a>
   </div>
 </header>
-
 <main class="wrap">
   <section class="hero">
     <h1>متجر الإنتيكات</h1>
     <p>قطع نادرة موثقة، والشراء والحجز يتم حصريًا عبر المتجر.</p>
   </section>
-
   {% if msg %}<div class="notice">{{ msg }}</div>{% endif %}
-
   <h2 class="section-title">القطع المتوفرة</h2>
   {% if products %}
     <div class="grid">
@@ -84,16 +67,11 @@
           <div class="thumb">
             {% if p['img_list'] %}
               <img id="main-{{ p['id'] }}" class="main-img" src="{{ url_for('static', filename='uploads/' ~ p['img_list'][0]) }}" alt="{{ p['name'] }}">
-            {% else %}
-              <div class="placeholder">لا توجد صورة</div>
             {% endif %}
             <span class="badge {{ p['status'] }}">
-              {% if p['status'] == 'available' %}متاح
-              {% elif p['status'] == 'reserved' %}محجوز
-              {% else %}تم البيع{% endif %}
+              {% if p['status'] == 'available' %}متاح{% elif p['status'] == 'reserved' %}محجوز{% else %}تم البيع{% endif %}
             </span>
           </div>
-
           {% if p['img_list']|length > 1 %}
             <div class="thumbs">
               {% for img in p['img_list'] %}
@@ -101,12 +79,10 @@
               {% endfor %}
             </div>
           {% endif %}
-
           <div class="card-body">
             <h3>{{ p['name'] }}</h3>
             <p>{{ p['description'] }}</p>
             <div class="price">السعر: {{ p['price'] }}</div>
-
             {% if p['status'] == 'available' %}
               <form class="order-form" method="post" action="{{ url_for('place_order', product_id=p['id']) }}">
                 <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
@@ -116,9 +92,9 @@
                 <button class="btn-order" type="submit">احجز / اطلب القطعة</button>
               </form>
             {% elif p['status'] == 'reserved' %}
-              <div style="color:#f0d59c; font-size:.9rem; margin-top:8px">هذه القطعة محجوزة حالياً</div>
+              <div style="color:#f0d59c;font-size:.9rem;margin-top:8px">هذه القطعة محجوزة حالياً</div>
             {% else %}
-              <div style="color:#f0b4a4; font-size:.9rem; margin-top:8px">تم بيع هذه القطعة</div>
+              <div style="color:#f0b4a4;font-size:.9rem;margin-top:8px">تم بيع هذه القطعة</div>
             {% endif %}
           </div>
         </article>
@@ -127,7 +103,6 @@
   {% else %}
     <p style="color:var(--muted)">لا توجد قطع مضافة بعد.</p>
   {% endif %}
-
   <h2 class="section-title">اسأل وكيل المتجر</h2>
   <div class="ask-box">
     <form method="post" action="/ask">
@@ -138,7 +113,6 @@
     {% if answer %}<div class="answer">{{ answer }}</div>{% endif %}
   </div>
 </main>
-
 <footer>© Antique by Rubavikia — جميع الحقوق محفوظة</footer>
 </body>
 </html>
