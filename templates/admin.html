@@ -58,6 +58,7 @@
   .item .meta{flex:1}
   .item .meta b{color:#e6cfa1}
   .item .meta .price{color:#c9a86a; font-size:.9rem}
+  .item .meta .count{color:#8c8272; font-size:.82rem; margin-top:4px}
   .top-actions{display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:16px}
   .top-actions a{color:#c9a86a; text-decoration:none}
   .logout-form{display:inline}
@@ -66,8 +67,11 @@
     background:#22201b; color:#a89f91; border:1px solid #2f2a22;
     cursor:pointer; font-family:inherit;
   }
-  .preview{
-    margin-top:10px; display:none; max-width:220px;
+  .previews{
+    display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;
+  }
+  .previews img{
+    width:82px; height:82px; object-fit:cover;
     border-radius:10px; border:1px solid #2f2a22;
   }
 </style>
@@ -95,17 +99,17 @@
       <input type="hidden" name="action" value="product">
 
       <label>اسم القطعة</label>
-      <input name="name" placeholder="مثال: ساعة جيب نحاسية أثرية" required maxlength="200">
+      <input name="name" placeholder="مثال: عداد تاكسي فرنسي أثري" required maxlength="200">
 
       <label>الوصف والمعلومات</label>
       <textarea name="description" placeholder="اكتب وصفًا دقيقًا ومعلومات مؤكدة عن القطعة..." required maxlength="2000"></textarea>
 
       <label>السعر</label>
-      <input name="price" placeholder="مثال: 2500 جنيه — قابل للتفاوض" required maxlength="100">
+      <input name="price" placeholder="مثال: قابل للتفاوض" required maxlength="100">
 
-      <label>صورة القطعة (PNG / JPG / WEBP)</label>
-      <input type="file" name="image" accept="image/png,image/jpeg,image/webp" onchange="previewImage(this)">
-      <img id="imgPreview" class="preview" alt="معاينة">
+      <label>صور القطعة (يمكنك اختيار أكثر من صورة معًا — PNG / JPG / WEBP)</label>
+      <input type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple onchange="previewImages(this)">
+      <div id="previews" class="previews"></div>
 
       <button class="btn" type="submit">إضافة القطعة</button>
     </form>
@@ -131,8 +135,8 @@
   <div class="panel">
     {% for p in products %}
       <div class="item">
-        {% if p['image'] %}
-          <img src="{{ url_for('static', filename='uploads/' ~ p['image']) }}" alt="{{ p['name'] }}">
+        {% if p['img_list'] %}
+          <img src="{{ url_for('static', filename='uploads/' ~ p['img_list'][0]) }}" alt="{{ p['name'] }}">
         {% else %}
           <div class="noimg">بلا صورة</div>
         {% endif %}
@@ -140,6 +144,9 @@
           <b>{{ p['name'] }}</b>
           <div class="price">{{ p['price'] }}</div>
           <div style="color:#a89f91; font-size:.9rem">{{ p['description'] }}</div>
+          {% if p['img_list'] %}
+            <div class="count">عدد الصور: {{ p['img_list']|length }}</div>
+          {% endif %}
         </div>
       </div>
     {% else %}
@@ -163,14 +170,15 @@
 </div>
 
 <script>
-function previewImage(input){
-  const img = document.getElementById('imgPreview');
-  if (input.files && input.files[0]) {
-    img.src = URL.createObjectURL(input.files[0]);
-    img.style.display = 'block';
-  } else {
-    img.style.display = 'none';
-  }
+function previewImages(input){
+  const box = document.getElementById('previews');
+  box.innerHTML = '';
+  if (!input.files) return;
+  Array.from(input.files).forEach(file => {
+    const img = document.createElement('img');
+    img.src = URL.createObjectURL(file);
+    box.appendChild(img);
+  });
 }
 </script>
 </body>
