@@ -1,5 +1,6 @@
 import os
 import re
+import json
 import hmac
 import secrets
 import sqlite3
@@ -29,7 +30,7 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.getenv("HTTPS", "0") == "1",
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
-    MAX_CONTENT_LENGTH=10 * 1024 * 1024,  # 10 MB كحد أقصى للرفع
+    MAX_CONTENT_LENGTH=40 * 1024 * 1024,  # 40 MB للسماح برفع عدة صور معًا
 )
 
 MAX_FIELD = 2000
@@ -63,13 +64,15 @@ def init_db():
                 name TEXT NOT NULL,
                 description TEXT NOT NULL,
                 price TEXT NOT NULL,
-                image TEXT NOT NULL DEFAULT ''
+                image TEXT NOT NULL DEFAULT '',
+                images TEXT NOT NULL DEFAULT '[]'
             )
         """)
-        # ترقية الجدول القديم لو موجود من غير عمود الصورة
         cols = [r[1] for r in conn.execute("PRAGMA table_info(products)")]
         if "image" not in cols:
             conn.execute("ALTER TABLE products ADD COLUMN image TEXT NOT NULL DEFAULT ''")
+        if "images" not in cols:
+            conn.execute("ALTER TABLE products ADD COLUMN images TEXT NOT NULL DEFAULT '[]'")
 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS knowledge (
@@ -100,23 +103,40 @@ def save_product_image(file_storage):
     filepath = os.path.join(UPLOAD_FOLDER, filename)
     file_storage.save(filepath)
 
-    # ضغط وتصغير الصورة تلقائيًا (لو Pillow متاحة) للحفاظ على المساحة والسرعة
     try:
         from PIL import Image
         with Image.open(filepath) as img:
             if img.mode not in ("RGB", "RGBA"):
                 img = img.convert("RGB")
-            img.thumbnail((1200, 1200))
+            img.thumbnail((1000, 1000))
             if ext in ("jpg", "jpeg", "webp"):
                 if img.mode == "RGBA":
                     img = img.convert("RGB")
-                img.save(filepath, quality=82, optimize=True)
+                img.save(filepath, quality=80, optimize=True)
             else:
                 img.save(filepath, optimize=True)
     except Exception:
         pass
 
     return filename
+
+
+def prepare_products(rows):
+    """يحوّل صفوف قاعدة البيانات لقوائم صور جاهزة للعرض."""
+    result = []
+    for row in rows:
+        item = dict(row)
+        try:
+            imgs = json.loads(item.get("images") or "[]")
+        except Exception:
+            imgs = []
+        if not isinstance(imgs, list):
+            imgs = []
+        if not imgs and item.get("image"):
+            imgs = [item["image"]]
+        item["img_list"] = imgs
+        result.append(item)
+    return result
 
 
 # ---------- CSRF ----------
@@ -223,7 +243,8 @@ def answer_customer(question: str) -> str:
 @app.get("/")
 def home():
     conn = get_db()
-    products = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+    rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+    products = prepare_products(rows)
     return render_template("home.html", products=products, answer="", question="")
 
 
@@ -233,7 +254,8 @@ def ask():
     question = (request.form.get("question") or "").strip()[:MAX_FIELD]
     answer = answer_customer(question) if question else ""
     conn = get_db()
-    products = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+    rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+    products = prepare_products(rows)
     return render_template("home.html", products=products, answer=answer, question=question)
 
 
@@ -281,16 +303,34 @@ def admin():
             name = (request.form.get("name") or "").strip()[:200]
             description = (request.form.get("description") or "").strip()[:MAX_FIELD]
             price = (request.form.get("price") or "").strip()[:100]
-            image_file = request.files.get("image")
 
             if name and description and price:
-                saved = save_product_image(image_file)
-                if saved is None:
-                    message = "صيغة الصورة غير مدعومة. استخدم PNG أو JPG أو WEBP."
+                files = request.files.getlist("images")
+                files = [f for f in files if f and f.filename]
+                saved_files = []
+                invalid = False
+
+                for f in files:
+                    saved = save_product_image(f)
+                    if saved is None:
+                        invalid = True
+                        break
+                    if saved:
+                        saved_files.append(saved)
+
+                if invalid:
+                    # نظّف الملفات اللي اتحفظت قبل الخطأ
+                    for fn in saved_files:
+                        try:
+                            os.remove(os.path.join(UPLOAD_FOLDER, fn))
+                        except OSError:
+                            pass
+                    message = "إحدى الصور بصيغة غير مدعومة. استخدم PNG أو JPG أو WEBP."
                 else:
+                    cover = saved_files[0] if saved_files else ""
                     conn.execute(
-                        "INSERT INTO products (name, description, price, image) VALUES (?, ?, ?, ?)",
-                        (name, description, price, saved),
+                        "INSERT INTO products (name, description, price, image, images) VALUES (?, ?, ?, ?, ?)",
+                        (name, description, price, cover, json.dumps(saved_files, ensure_ascii=False)),
                     )
                     conn.commit()
                     message = "تمت إضافة القطعة بنجاح."
@@ -310,14 +350,15 @@ def admin():
             else:
                 message = "يرجى تعبئة عنوان المعلومة ومحتواها."
 
-    products = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+    rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+    products = prepare_products(rows)
     notes = conn.execute("SELECT * FROM knowledge ORDER BY id DESC").fetchall()
     return render_template("admin.html", products=products, notes=notes, message=message)
 
 
 @app.errorhandler(413)
 def too_large(e):
-    return "حجم الملف أكبر من المسموح (10 ميجا).", 413
+    return "حجم الملفات أكبر من المسموح (40 ميجا). اختر صورًا أقل أو أصغر.", 413
 
 
 init_db()
