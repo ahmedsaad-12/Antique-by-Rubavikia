@@ -1,0 +1,55 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
+<title>لوحة الإدارة</title>
+<style>
+body{font-family:Arial;max-width:850px;margin:35px auto;padding:0 16px}
+input,textarea{display:block;padding:10px;width:95%;margin:8px 0}
+textarea{height:90px}
+button{padding:10px 18px;cursor:pointer}
+.card{border-bottom:1px solid #ddd;padding:6px 0}
+.logout{display:inline}
+.logout button{padding:4px 10px;background:#eee;border:1px solid #ccc}
+</style>
+<h1>لوحة الإدارة</h1>
+<p>{{ message }}</p>
+
+<h2>إضافة قطعة</h2>
+<form method="post">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" value="product">
+  <input name="name" placeholder="اسم القطعة" required maxlength="200">
+  <textarea name="description" placeholder="الوصف والمعلومات المؤكدة عنها" required maxlength="2000"></textarea>
+  <input name="price" placeholder="السعر، مثل: 250 دولارًا أو قابل للتفاوض" required maxlength="100">
+  <button>إضافة القطعة</button>
+</form>
+
+<h2>تغذية الوكيل بمعلومة جديدة</h2>
+<form method="post">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" value="knowledge">
+  <input name="title" placeholder="عنوان المعلومة" required maxlength="200">
+  <textarea name="content" placeholder="اكتب المعلومة التي تريد أن يعتمد عليها الوكيل" required maxlength="2000"></textarea>
+  <button>حفظ المعلومة</button>
+</form>
+
+<h2>القطع الحالية</h2>
+{% for p in products %}
+  <div class="card"><b>{{ p['name'] }}</b> — {{ p['price'] }}</div>
+{% else %}
+  <p>لا توجد قطع.</p>
+{% endfor %}
+
+<h2>المعلومات التي أضفتها للوكيل</h2>
+{% for n in notes %}
+  <div class="card"><b>{{ n['title'] }}</b><p>{{ n['content'] }}</p></div>
+{% else %}
+  <p>لا توجد معلومات بعد.</p>
+{% endfor %}
+
+<p>
+  <a href="/">العودة للمتجر</a> |
+  <form class="logout" method="post" action="/admin/logout">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button>تسجيل الخروج</button>
+  </form>
+</p>
+</html>
