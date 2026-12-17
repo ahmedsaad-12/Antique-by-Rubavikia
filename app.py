@@ -531,4 +531,4 @@ def too_large(e):
 init_db()
 
 if __name__ == "__main__":
-    app.run(debug=
+    app.run(debug=os.getenv("FLASK_DEBUG") == "1")
