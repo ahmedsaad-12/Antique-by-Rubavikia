@@ -8,16 +8,11 @@ import time
 from collections import defaultdict
 from datetime import timedelta
 from functools import wraps
+from flask import Flask, g, request, redirect, session, url_for, abort, render_template
 
-from flask import (
-    Flask, g, request, redirect, session, url_for, abort, render_template,
-)
-
-# ---------- إعدادات ----------
 SECRET_KEY = os.getenv("SECRET_KEY")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
 DB_PATH = os.getenv("DB_PATH", "antiques.db")
-STORE_WHATSAPP = os.getenv("STORE_WHATSAPP", "").strip()
 
 if not SECRET_KEY:
     raise RuntimeError("SECRET_KEY environment variable must be set")
@@ -40,7 +35,6 @@ ALLOWED_EXT = {"png", "jpg", "jpeg", "webp"}
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 
-# ---------- قاعدة البيانات ----------
 def get_db():
     if "db" not in g:
         g.db = sqlite3.connect(DB_PATH)
@@ -105,8 +99,7 @@ def init_db():
                 buyer_phone TEXT NOT NULL,
                 buyer_note TEXT NOT NULL DEFAULT '',
                 status TEXT NOT NULL DEFAULT 'pending',
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY(product_id) REFERENCES products(id)
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
         conn.commit()
@@ -114,12 +107,11 @@ def init_db():
         conn.close()
 
 
-# ---------- الصور ----------
-def allowed_file(filename: str) -> bool:
+def allowed_file(filename):
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXT
 
 
-def delete_image_file(filename: str):
+def delete_image_file(filename):
     if not filename:
         return
     safe = os.path.basename(filename)
@@ -136,12 +128,10 @@ def save_product_image(file_storage):
         return ""
     if not allowed_file(file_storage.filename):
         return None
-
     ext = file_storage.filename.rsplit(".", 1)[1].lower()
     filename = f"{secrets.token_hex(12)}.{ext}"
     filepath = os.path.join(UPLOAD_FOLDER, filename)
     file_storage.save(filepath)
-
     try:
         from PIL import Image
         with Image.open(filepath) as img:
@@ -156,7 +146,6 @@ def save_product_image(file_storage):
                 img.save(filepath, optimize=True)
     except Exception:
         pass
-
     return filename
 
 
@@ -188,7 +177,6 @@ def prepare_products(rows):
     return result
 
 
-# ---------- CSRF ----------
 def csrf_token():
     if "_csrf" not in session:
         session["_csrf"] = secrets.token_urlsafe(32)
@@ -210,7 +198,6 @@ def csrf_protect(view):
 app.jinja_env.globals["csrf_token"] = csrf_token
 
 
-# ---------- المصادقة ----------
 def admin_required(view):
     @wraps(view)
     def wrapped(*a, **kw):
@@ -220,88 +207,67 @@ def admin_required(view):
     return wrapped
 
 
-# ---------- تحديد معدل الدخول ----------
 _attempts = defaultdict(list)
 LOGIN_WINDOW = 300
 LOGIN_MAX = 10
 
 
-def too_many_attempts(ip: str) -> bool:
+def too_many_attempts(ip):
     now = time.time()
     _attempts[ip] = [t for t in _attempts[ip] if now - t < LOGIN_WINDOW]
     return len(_attempts[ip]) >= LOGIN_MAX
 
 
-def record_attempt(ip: str):
+def record_attempt(ip):
     _attempts[ip].append(time.time())
 
 
-# ---------- الوكيل ----------
-STOP = {"في", "من", "على", "عن", "هل", "ما", "هو", "هي",
-        "كم", "سعر", "ال", "و", "او", "ثم", "الى", "الي"}
+STOP = {"في", "من", "على", "عن", "هل", "ما", "هو", "هي", "كم", "سعر", "ال", "و", "او", "ثم", "الى", "الي"}
 
 
-def normalize(text: str):
+def normalize(text):
     text = text.lower()
-    text = text.translate(str.maketrans({
-        "أ": "ا", "إ": "ا", "آ": "ا", "ة": "ه", "ى": "ي",
-    }))
+    text = text.translate(str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ة": "ه", "ى": "ي"}))
     return set(re.findall(r"[\w]+", text, flags=re.UNICODE))
 
 
-def tokens(text: str):
+def tokens(text):
     return normalize(text) - STOP
 
 
-def answer_customer(question: str) -> str:
+def answer_customer(question):
     q = tokens(question)
     if not q:
         return "اكتب سؤالًا أوضح من فضلك."
-
     conn = get_db()
     candidates = []
-
     for row in conn.execute("SELECT name, description, price, status FROM products"):
         score = len(q & tokens(f"{row['name']} {row['description']}"))
         if score:
-            status_ar = {
-                "available": "متاحة للطلب",
-                "reserved": "محجوزة حالياً",
-                "sold": "تم بيعها",
-            }.get(row["status"], row["status"])
+            status_ar = {"available": "متاحة للطلب", "reserved": "محجوزة حالياً", "sold": "تم بيعها"}.get(row["status"], row["status"])
             candidates.append((
                 score,
-                f"القطعة: {row['name']}\n"
-                f"الوصف: {row['description']}\n"
-                f"السعر: {row['price']}\n"
-                f"الحالة: {status_ar}\n"
-                f"للشراء أو الحجز يرجى استخدام زر «احجز / اطلب القطعة» داخل المتجر.",
+                f"القطعة: {row['name']}\nالوصف: {row['description']}\nالسعر: {row['price']}\nالحالة: {status_ar}\nللشراء أو الحجز يرجى استخدام زر «احجز / اطلب القطعة» داخل المتجر."
             ))
-
     for row in conn.execute("SELECT title, content FROM knowledge"):
         score = len(q & tokens(f"{row['title']} {row['content']}"))
         if score:
             candidates.append((score, f"{row['title']}\n{row['content']}"))
-
     if not candidates:
         return "لم أجد هذه المعلومة في بيانات المتجر بعد. الشراء والتعامل يتم حصريًا من خلال المتجر."
-
     candidates.sort(key=lambda x: x[0], reverse=True)
     best = candidates[0][0]
     top = [c for c in candidates if c[0] == best]
-
     if len(top) == 1:
         return top[0][1]
     return "وجدت أكثر من احتمال:\n\n" + "\n\n---\n\n".join(c[1] for c in top[:3])
 
 
-# ---------- المسارات العامة ----------
 @app.get("/")
 def home():
     conn = get_db()
     rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
-    products = prepare_products(rows)
-    return render_template("home.html", products=products, answer="", question="", msg="")
+    return render_template("home.html", products=prepare_products(rows), answer="", question="", msg="")
 
 
 @app.post("/ask")
@@ -311,8 +277,7 @@ def ask():
     answer = answer_customer(question) if question else ""
     conn = get_db()
     rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
-    products = prepare_products(rows)
-    return render_template("home.html", products=products, answer=answer, question=question, msg="")
+    return render_template("home.html", products=prepare_products(rows), answer=answer, question=question, msg="")
 
 
 @app.post("/order/<int:product_id>")
@@ -324,11 +289,9 @@ def place_order(product_id):
         abort(404)
     if product["status"] != "available":
         return redirect(url_for("home"))
-
     buyer_name = (request.form.get("buyer_name") or "").strip()[:150]
     buyer_phone = (request.form.get("buyer_phone") or "").strip()[:50]
     buyer_note = (request.form.get("buyer_note") or "").strip()[:500]
-
     if buyer_name and buyer_phone:
         conn.execute(
             "INSERT INTO orders (product_id, buyer_name, buyer_phone, buyer_note) VALUES (?, ?, ?, ?)",
@@ -336,19 +299,16 @@ def place_order(product_id):
         )
         conn.execute("UPDATE products SET status = 'reserved' WHERE id = ?", (product_id,))
         conn.commit()
-
     rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
-    products = prepare_products(rows)
     return render_template(
         "home.html",
-        products=products,
+        products=prepare_products(rows),
         answer="",
         question="",
-        msg="تم إرسال طلب الحجز بنجاح. سيتواصل معك المتجر قريبًا لتأكيد التفاصيل.",
+        msg="تم إرسال طلب الحجز بنجاح. سيتواصل معك المتجر قريبًا لتأكيد التفاصيل."
     )
 
 
-# ---------- إدارة ----------
 @app.route("/admin/login", methods=["GET", "POST"])
 @csrf_protect
 def login():
@@ -357,7 +317,6 @@ def login():
         ip = request.remote_addr or "unknown"
         if too_many_attempts(ip):
             return "محاولات كثيرة، حاول لاحقًا", 429
-
         password = (request.form.get("password") or "")[:256]
         if hmac.compare_digest(password, ADMIN_PASSWORD):
             session.clear()
@@ -365,10 +324,8 @@ def login():
             session["_csrf"] = secrets.token_urlsafe(32)
             session.permanent = True
             return redirect(url_for("admin"))
-
         record_attempt(ip)
         error = "كلمة المرور غير صحيحة"
-
     return render_template("login.html", error=error)
 
 
@@ -385,10 +342,8 @@ def logout():
 def admin():
     message = ""
     conn = get_db()
-
     if request.method == "POST":
         action = request.form.get("action")
-
         if action == "product":
             name = (request.form.get("name") or "").strip()[:200]
             description = (request.form.get("description") or "").strip()[:MAX_FIELD]
@@ -398,12 +353,9 @@ def admin():
             seller_name = (request.form.get("seller_name") or "").strip()[:150]
             seller_phone = (request.form.get("seller_phone") or "").strip()[:50]
             seller_payout = request.form.get("seller_payout", type=float) or 0.0
-
             if name and description and price:
                 files = [f for f in request.files.getlist("images") if f and f.filename]
-                saved_files = []
-                invalid = False
-
+                saved_files, invalid = [], False
                 for f in files:
                     saved = save_product_image(f)
                     if saved is None:
@@ -411,7 +363,6 @@ def admin():
                         break
                     if saved:
                         saved_files.append(saved)
-
                 if invalid:
                     for fn in saved_files:
                         delete_image_file(fn)
@@ -419,14 +370,8 @@ def admin():
                 else:
                     cover = saved_files[0] if saved_files else ""
                     conn.execute(
-                        """INSERT INTO products
-                        (name, description, price, image, images, ownership, cost_price, seller_name, seller_phone, seller_payout)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                        (
-                            name, description, price, cover,
-                            json.dumps(saved_files, ensure_ascii=False),
-                            ownership, cost_price, seller_name, seller_phone, seller_payout,
-                        ),
+                        "INSERT INTO products (name, description, price, image, images, ownership, cost_price, seller_name, seller_phone, seller_payout) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (name, description, price, cover, json.dumps(saved_files, ensure_ascii=False), ownership, cost_price, seller_name, seller_phone, seller_payout),
                     )
                     conn.commit()
                     message = "تمت إضافة القطعة بنجاح."
@@ -447,7 +392,6 @@ def admin():
                 seller_name = (request.form.get("seller_name") or "").strip()[:150]
                 seller_phone = (request.form.get("seller_phone") or "").strip()[:50]
                 seller_payout = request.form.get("seller_payout", type=float) or 0.0
-
                 current_images = parse_images(row)
                 remove_set = set(request.form.getlist("remove_images"))
                 kept = []
@@ -456,10 +400,8 @@ def admin():
                         delete_image_file(img)
                     else:
                         kept.append(img)
-
                 files = [f for f in request.files.getlist("images") if f and f.filename]
-                invalid = False
-                added = []
+                invalid, added = False, []
                 for f in files:
                     saved = save_product_image(f)
                     if saved is None:
@@ -467,7 +409,6 @@ def admin():
                         break
                     if saved:
                         added.append(saved)
-
                 if invalid:
                     for fn in added:
                         delete_image_file(fn)
@@ -476,15 +417,8 @@ def admin():
                     final_images = kept + added
                     cover = final_images[0] if final_images else ""
                     conn.execute(
-                        """UPDATE products SET
-                        name=?, description=?, price=?, image=?, images=?,
-                        ownership=?, cost_price=?, seller_name=?, seller_phone=?, seller_payout=?
-                        WHERE id=?""",
-                        (
-                            name, description, price, cover,
-                            json.dumps(final_images, ensure_ascii=False),
-                            ownership, cost_price, seller_name, seller_phone, seller_payout, pid,
-                        ),
+                        "UPDATE products SET name=?, description=?, price=?, image=?, images=?, ownership=?, cost_price=?, seller_name=?, seller_phone=?, seller_payout=? WHERE id=?",
+                        (name, description, price, cover, json.dumps(final_images, ensure_ascii=False), ownership, cost_price, seller_name, seller_phone, seller_payout, pid),
                     )
                     conn.commit()
                     message = "تم تحديث القطعة."
@@ -560,4 +494,41 @@ def admin():
         if row:
             edit_note_data = dict(row)
 
-    rows = conn.execute("
+    rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+    products = prepare_products(rows)
+
+    total_profit = 0.0
+    for p in products:
+        selling = parse_number(p["price"])
+        if p["status"] == "sold":
+            if p["ownership"] == "consignment":
+                total_profit += max(selling - float(p["seller_payout"] or 0), 0)
+            else:
+                total_profit += max(selling - float(p["cost_price"] or 0), 0)
+
+    orders = conn.execute(
+        "SELECT o.*, p.name AS product_name, p.price AS product_price, p.ownership FROM orders o JOIN products p ON p.id = o.product_id ORDER BY o.id DESC"
+    ).fetchall()
+    notes = conn.execute("SELECT * FROM knowledge ORDER BY id DESC").fetchall()
+
+    return render_template(
+        "admin.html",
+        products=products,
+        notes=notes,
+        orders=orders,
+        total_profit=total_profit,
+        message=message,
+        edit_product_data=edit_product_data,
+        edit_note_data=edit_note_data,
+    )
+
+
+@app.errorhandler(413)
+def too_large(e):
+    return "حجم الملفات أكبر من المسموح.", 413
+
+
+init_db()
+
+if __name__ == "__main__":
+    app.run(debug=
