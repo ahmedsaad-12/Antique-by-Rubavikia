@@ -1,0 +1,34 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
+<title>متجر الإنتيكات</title>
+<style>
+body{font-family:Arial;max-width:850px;margin:35px auto;padding:0 16px}
+.card{border:1px solid #ddd;padding:14px;margin:10px 0;border-radius:8px}
+textarea,input{padding:10px;width:95%;margin:5px 0}
+button{padding:10px 18px;cursor:pointer}
+.answer{white-space:pre-wrap;background:#f4f4f4;padding:14px}
+</style>
+<h1>متجر الإنتيكات</h1>
+<p>اكتشف القطع واسأل وكيل المتجر عنها.</p>
+
+<h2>القطع المتوفرة</h2>
+{% for p in products %}
+  <div class="card">
+    <h3>{{ p['name'] }}</h3>
+    <p>{{ p['description'] }}</p>
+    <b>السعر: {{ p['price'] }}</b>
+  </div>
+{% else %}
+  <p>لا توجد قطع مضافة حتى الآن.</p>
+{% endfor %}
+
+<h2>اسأل وكيل المتجر</h2>
+<form method="post" action="/ask">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <textarea name="question" placeholder="اكتب سؤالك عن قطعة أو معلومة..."
+            required maxlength="2000">{{ question }}</textarea>
+  <button>إرسال</button>
+</form>
+{% if answer %}<div class="answer">{{ answer }}</div>{% endif %}
+
+<p><a href="/admin">لوحة الإدارة</a></p>
+</html>
