@@ -6,134 +6,58 @@
 <title>لوحة الإدارة</title>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-  body{
-    margin:0; background:#0f0e0c; color:#f4efe6;
-    font-family:'Tajawal', Arial, sans-serif;
-  }
-  .wrap{max-width:950px; margin:0 auto; padding:24px 18px 60px}
+  body{margin:0; background:#0f0e0c; color:#f4efe6; font-family:'Tajawal',Arial,sans-serif}
+  .wrap{max-width:980px; margin:0 auto; padding:24px 18px 60px}
   h1{color:#e6cfa1; margin-top:0}
   h2{color:#c9a86a; margin-top:34px; font-size:1.2rem}
-  .panel{
-    background:#1a1815; border:1px solid #2f2a22;
-    border-radius:16px; padding:18px; margin-top:14px;
-  }
+  .panel{background:#1a1815; border:1px solid #2f2a22; border-radius:16px; padding:18px; margin-top:14px}
   label{display:block; margin:10px 0 6px; color:#a89f91; font-size:.9rem}
-  input,textarea{
-    width:100%; box-sizing:border-box;
-    padding:11px 13px;
-    background:#12100d; color:#f4efe6;
-    border:1px solid #2f2a22; border-radius:10px;
-    font-family:inherit; font-size:.98rem; outline:none;
-  }
-  input:focus,textarea:focus{border-color:#c9a86a}
-  textarea{min-height:90px; resize:vertical}
-  input[type="file"]{padding:8px; color:#a89f91}
-  .btn{
-    margin-top:14px; padding:11px 22px;
-    border:none; border-radius:999px;
-    background:linear-gradient(135deg,#c9a86a,#9c7c3e);
-    color:#1a1408; font-weight:700; font-family:inherit;
-    cursor:pointer;
-  }
-  .btn[disabled]{opacity:.6; cursor:wait}
-  .btn-danger{
-    background:#3a1f1a; color:#f0b4a4; border:1px solid #6a332a;
-  }
-  .btn-small{
-    margin:0; padding:6px 12px; font-size:.85rem;
-  }
-  .msg{
-    background:#1f2a1d; border:1px solid #3c5a36;
-    color:#cfe8c7; padding:12px 14px; border-radius:10px;
-    margin-bottom:10px;
-  }
-  .item{
-    display:flex; gap:14px; align-items:flex-start;
-    padding:14px 0; border-bottom:1px solid #2f2a22;
-  }
+  input,textarea,select{width:100%; box-sizing:border-box; padding:11px 13px; background:#12100d; color:#f4efe6; border:1px solid #2f2a22; border-radius:10px; font-family:inherit; font-size:.96rem; outline:none}
+  textarea{min-height:85px; resize:vertical}
+  .row{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  .btn{margin-top:14px; padding:11px 22px; border:none; border-radius:999px; background:linear-gradient(135deg,#c9a86a,#9c7c3e); color:#1a1408; font-weight:700; font-family:inherit; cursor:pointer}
+  .btn-danger{background:#3a1f1a; color:#f0b4a4; border:1px solid #6a332a}
+  .btn-small{margin:0; padding:6px 12px; font-size:.84rem}
+  .msg{background:#1f2a1d; border:1px solid #3c5a36; color:#cfe8c7; padding:12px 14px; border-radius:10px; margin-bottom:10px}
+  .item{display:flex; gap:14px; align-items:flex-start; padding:14px 0; border-bottom:1px solid #2f2a22}
   .item:last-child{border-bottom:none}
-  .item img.cover{
-    width:82px; height:82px; object-fit:cover;
-    border-radius:10px; border:1px solid #2f2a22;
-    background:#12100d;
-  }
-  .item .noimg{
-    width:82px; height:82px; border-radius:10px;
-    border:1px dashed #2f2a22; display:grid; place-items:center;
-    color:#5c5240; font-size:.75rem;
-  }
+  .item img.cover{width:82px; height:82px; object-fit:cover; border-radius:10px; border:1px solid #2f2a22}
   .item .meta{flex:1; min-width:0}
   .item .meta b{color:#e6cfa1}
-  .item .meta .price{color:#c9a86a; font-size:.9rem; margin:4px 0}
-  .item .meta .desc{color:#a89f91; font-size:.88rem; line-height:1.6}
-  .item .meta .count{color:#8c8272; font-size:.82rem; margin-top:4px}
-  .item-actions{
-    display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; align-items:center;
-  }
-  .item-actions a{
-    padding:6px 12px; border-radius:999px;
-    background:#22201b; color:#c9a86a; border:1px solid #2f2a22;
-    text-decoration:none; font-size:.85rem;
-  }
-  .item-actions form{display:inline; margin:0}
-  .top-actions{display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:16px}
-  .top-actions a{color:#c9a86a; text-decoration:none}
-  .logout-form{display:inline}
-  .logout-form button{
-    padding:6px 14px; border-radius:999px;
-    background:#22201b; color:#a89f91; border:1px solid #2f2a22;
-    cursor:pointer; font-family:inherit;
-  }
-  .previews{
-    display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;
-  }
-  .previews img{
-    width:82px; height:82px; object-fit:cover;
-    border-radius:10px; border:1px solid #2f2a22;
-  }
-  .current-imgs{
-    display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;
-  }
-  .current-imgs label{
-    display:flex; flex-direction:column; align-items:center;
-    margin:0; gap:6px; font-size:.8rem; color:#a89f91;
-    cursor:pointer;
-  }
-  .current-imgs img{
-    width:92px; height:92px; object-fit:cover;
-    border-radius:10px; border:1px solid #2f2a22;
-  }
+  .item-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px}
+  .item-actions a, .item-actions form button{padding:6px 12px; border-radius:999px; background:#22201b; color:#c9a86a; border:1px solid #2f2a22; text-decoration:none; font-size:.84rem; cursor:pointer}
+  .summary{background:#1f2a1d; border:1px solid #3c5a36; padding:14px; border-radius:12px; color:#cfe8c7; margin-top:10px}
+  .previews{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px}
+  .previews img{width:80px; height:80px; object-fit:cover; border-radius:10px; border:1px solid #2f2a22}
+  .current-imgs{display:flex; gap:10px; flex-wrap:wrap}
+  .current-imgs label{display:flex; flex-direction:column; align-items:center; margin:0; font-size:.8rem}
+  .current-imgs img{width:88px; height:88px; object-fit:cover; border-radius:10px}
   .hint{color:#8c8272; font-size:.82rem; margin-top:6px}
-  .edit-banner{
-    background:#2a2217; border:1px solid #5c4a28;
-    color:#e6cfa1; padding:10px 14px; border-radius:10px;
-    margin-bottom:10px; font-size:.92rem;
-  }
-  .cancel-link{color:#a89f91; font-size:.9rem; margin-right:10px; text-decoration:none}
+  .top-actions{display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:16px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>لوحة الإدارة</h1>
-
   <div class="top-actions">
-    <a href="/">← العودة للمتجر</a>
-    <form class="logout-form" method="post" action="/admin/logout">
+    <a href="/" style="color:#c9a86a">← العودة للمتجر</a>
+    <form method="post" action="/admin/logout" style="display:inline">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <button type="submit">تسجيل الخروج</button>
+      <button class="btn btn-small" type="submit">تسجيل الخروج</button>
     </form>
   </div>
 
-  {% if message %}
-    <div class="msg">{{ message }}</div>
-  {% endif %}
+  {% if message %}<div class="msg">{{ message }}</div>{% endif %}
 
-  <!-- ============ إضافة / تعديل قطعة ============ -->
+  <div class="summary">
+    إجمالي أرباح القطع المباعة (مباشر + عمولة): <b>{{ '%.2f'|format(total_profit) }}</b>
+  </div>
+
+  <!-- إضافة / تعديل قطعة -->
   {% if edit_product_data %}
     <h2>تعديل القطعة: {{ edit_product_data['name'] }}</h2>
     <div class="panel">
-      <div class="edit-banner">أنت في وضع تعديل قطعة موجودة.</div>
-      <form method="post" enctype="multipart/form-data" class="upload-form">
+      <form method="post" enctype="multipart/form-data">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="edit_product">
         <input type="hidden" name="product_id" value="{{ edit_product_data['id'] }}">
@@ -141,51 +65,106 @@
         <label>اسم القطعة</label>
         <input name="name" value="{{ edit_product_data['name'] }}" required maxlength="200">
 
-        <label>الوصف والمعلومات</label>
+        <label>الوصف</label>
         <textarea name="description" required maxlength="2000">{{ edit_product_data['description'] }}</textarea>
 
-        <label>السعر</label>
+        <label>سعر البيع للجمهور</label>
         <input name="price" value="{{ edit_product_data['price'] }}" required maxlength="100">
 
+        <label>نوع القطعة</label>
+        <select name="ownership">
+          <option value="store" {% if edit_product_data['ownership']=='store' %}selected{% endif %}>مخزون المتجر (هامش ربح مباشر)</option>
+          <option value="consignment" {% if edit_product_data['ownership']=='consignment' %}selected{% endif %}>أمانة / وسيط (عمولة)</option>
+        </select>
+
+        <div class="row">
+          <div>
+            <label>سعر التكلفة (لو مخزون المتجر)</label>
+            <input type="number" step="0.01" name="cost_price" value="{{ edit_product_data['cost_price'] }}">
+          </div>
+          <div>
+            <label>المبلغ المستحق للبائع (لو وسيط)</label>
+            <input type="number" step="0.01" name="seller_payout" value="{{ edit_product_data['seller_payout'] }}">
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label>اسم البائع (سري)</label>
+            <input name="seller_name" value="{{ edit_product_data['seller_name'] }}">
+          </div>
+          <div>
+            <label>تليفون البائع (سري)</label>
+            <input name="seller_phone" value="{{ edit_product_data['seller_phone'] }}">
+          </div>
+        </div>
+
         {% if edit_product_data['img_list'] %}
-          <label>الصور الحالية (علّم على الصور التي تريد حذفها)</label>
+          <label>الصور الحالية (علّم لحذف صورة)</label>
           <div class="current-imgs">
             {% for img in edit_product_data['img_list'] %}
               <label>
-                <img src="{{ url_for('static', filename='uploads/' ~ img) }}" alt="">
-                <input type="checkbox" name="remove_images" value="{{ img }}" style="width:auto">
-                حذف
+                <img src="{{ url_for('static', filename='uploads/' ~ img) }}">
+                <input type="checkbox" name="remove_images" value="{{ img }}" style="width:auto"> حذف
               </label>
             {% endfor %}
           </div>
         {% endif %}
 
-        <label>إضافة صور جديدة (يمكن اختيار أكثر من صورة)</label>
+        <label>إضافة صور جديدة</label>
         <input type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple onchange="handleFiles(this)">
         <div id="previews" class="previews"></div>
         <div id="status" class="hint"></div>
 
         <button class="btn" type="submit">حفظ التعديلات</button>
-        <a class="cancel-link" href="/admin">إلغاء</a>
+        <a href="/admin" style="color:#a89f91; margin-right:10px">إلغاء</a>
       </form>
     </div>
   {% else %}
     <h2>إضافة قطعة جديدة</h2>
     <div class="panel">
-      <form method="post" enctype="multipart/form-data" class="upload-form">
+      <form method="post" enctype="multipart/form-data">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="product">
 
         <label>اسم القطعة</label>
-        <input name="name" placeholder="مثال: عداد تاكسي فرنسي أثري" required maxlength="200">
+        <input name="name" required maxlength="200">
 
-        <label>الوصف والمعلومات</label>
-        <textarea name="description" placeholder="اكتب وصفًا دقيقًا ومعلومات مؤكدة عن القطعة..." required maxlength="2000"></textarea>
+        <label>الوصف</label>
+        <textarea name="description" required maxlength="2000"></textarea>
 
-        <label>السعر</label>
-        <input name="price" placeholder="مثال: قابل للتفاوض" required maxlength="100">
+        <label>سعر البيع للجمهور</label>
+        <input name="price" placeholder="مثال: 2500 جنيه أو قابل للتفاوض" required maxlength="100">
 
-        <label>صور القطعة (يمكن اختيار أكثر من صورة معًا)</label>
+        <label>نوع القطعة</label>
+        <select name="ownership">
+          <option value="store">مخزون المتجر (هامش ربح مباشر)</option>
+          <option value="consignment">أمانة / وسيط (عمولة)</option>
+        </select>
+
+        <div class="row">
+          <div>
+            <label>سعر التكلفة (لو مخزون المتجر)</label>
+            <input type="number" step="0.01" name="cost_price" value="0">
+          </div>
+          <div>
+            <label>المبلغ المستحق للبائع (لو وسيط)</label>
+            <input type="number" step="0.01" name="seller_payout" value="0">
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label>اسم البائع (سري - لا يظهر للزوار)</label>
+            <input name="seller_name">
+          </div>
+          <div>
+            <label>تليفون البائع (سري)</label>
+            <input name="seller_phone">
+          </div>
+        </div>
+
+        <label>صور القطعة (متعدد)</label>
         <input type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple onchange="handleFiles(this)">
         <div id="previews" class="previews"></div>
         <div id="status" class="hint"></div>
@@ -195,89 +174,81 @@
     </div>
   {% endif %}
 
-  <!-- ============ معلومة الوكيل ============ -->
-  {% if edit_note_data %}
-    <h2>تعديل معلومة الوكيل</h2>
-    <div class="panel">
-      <div class="edit-banner">أنت في وضع تعديل معلومة موجودة.</div>
-      <form method="post">
-        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-        <input type="hidden" name="action" value="edit_knowledge">
-        <input type="hidden" name="note_id" value="{{ edit_note_data['id'] }}">
+  <!-- الطلبات والحجوزات -->
+  <h2>طلبات وحجوزات المشترين</h2>
+  <div class="panel">
+    {% for o in orders %}
+      <div class="item">
+        <div class="meta">
+          <b>{{ o['product_name'] }}</b> — {{ o['product_price'] }}
+          <div>المشتري: {{ o['buyer_name'] }} — {{ o['buyer_phone'] }}</div>
+          {% if o['buyer_note'] %}<div>ملاحظة: {{ o['buyer_note'] }}</div>{% endif %}
+          <div>الحالة الحالية: {{ o['status'] }}</div>
+          <form method="post" class="item-actions">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="order_status">
+            <input type="hidden" name="order_id" value="{{ o['id'] }}">
+            <select name="status" style="width:auto; padding:6px">
+              <option value="pending" {% if o['status']=='pending' %}selected{% endif %}>قيد الانتظار</option>
+              <option value="confirmed" {% if o['status']=='confirmed' %}selected{% endif %}>تم التأكيد</option>
+              <option value="completed" {% if o['status']=='completed' %}selected{% endif %}>تم البيع والاستلام</option>
+              <option value="cancelled" {% if o['status']=='cancelled' %}selected{% endif %}>ملغي</option>
+            </select>
+            <button class="btn btn-small" type="submit">تحديث</button>
+          </form>
+        </div>
+      </div>
+    {% else %}
+      <p style="color:#a89f91">لا توجد طلبات بعد.</p>
+    {% endfor %}
+  </div>
 
-        <label>عنوان المعلومة</label>
-        <input name="title" value="{{ edit_note_data['title'] }}" required maxlength="200">
-
-        <label>محتوى المعلومة</label>
-        <textarea name="content" required maxlength="2000">{{ edit_note_data['content'] }}</textarea>
-
-        <button class="btn" type="submit">حفظ التعديلات</button>
-        <a class="cancel-link" href="/admin">إلغاء</a>
-      </form>
-    </div>
-  {% else %}
-    <h2>تغذية الوكيل بمعلومة جديدة</h2>
-    <div class="panel">
-      <form method="post">
-        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-        <input type="hidden" name="action" value="knowledge">
-
-        <label>عنوان المعلومة</label>
-        <input name="title" placeholder="مثال: سياسة التوصيل والدفع" required maxlength="200">
-
-        <label>محتوى المعلومة</label>
-        <textarea name="content" placeholder="اكتب المعلومة التي سيعتمد عليها الوكيل في الرد..." required maxlength="2000"></textarea>
-
-        <button class="btn" type="submit">حفظ المعلومة</button>
-      </form>
-    </div>
-  {% endif %}
-
-  <!-- ============ القطع الحالية ============ -->
+  <!-- القطع الحالية -->
   <h2>القطع الحالية</h2>
   <div class="panel">
     {% for p in products %}
       <div class="item">
         {% if p['img_list'] %}
-          <img class="cover" src="{{ url_for('static', filename='uploads/' ~ p['img_list'][0]) }}" alt="{{ p['name'] }}">
-        {% else %}
-          <div class="noimg">بلا صورة</div>
+          <img class="cover" src="{{ url_for('static', filename='uploads/' ~ p['img_list'][0]) }}">
         {% endif %}
         <div class="meta">
           <b>{{ p['name'] }}</b>
-          <div class="price">{{ p['price'] }}</div>
-          <div class="desc">{{ p['description'] }}</div>
-          {% if p['img_list'] %}
-            <div class="count">عدد الصور: {{ p['img_list']|length }}</div>
-          {% endif %}
-
-          <div class="item-actions">
+          <div>{{ p['price'] }} — {{ 'وسيط/أمانة' if p['ownership']=='consignment' else 'مخزون المتجر' }} — الحالة: {{ p['status'] }}</div>
+          <div style="color:#a89f91; font-size:.88rem">{{ p['description'] }}</div>
+          <form method="post" class="item-actions">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="product_status">
+            <input type="hidden" name="product_id" value="{{ p['id'] }}">
+            <select name="status" style="width:auto; padding:6px">
+              <option value="available" {% if p['status']=='available' %}selected{% endif %}>متاح</option>
+              <option value="reserved" {% if p['status']=='reserved' %}selected{% endif %}>محجوز</option>
+              <option value="sold" {% if p['status']=='sold' %}selected{% endif %}>تم البيع</option>
+            </select>
+            <button class="btn btn-small" type="submit">تغيير الحالة</button>
             <a href="/admin?edit_product={{ p['id'] }}">تعديل</a>
-            <form method="post" onsubmit="return confirm('هل أنت متأكد من حذف القطعة نهائيًا؟')">
-              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-              <input type="hidden" name="action" value="delete_product">
-              <input type="hidden" name="product_id" value="{{ p['id'] }}">
-              <button class="btn btn-small btn-danger" type="submit">حذف</button>
-            </form>
-          </div>
+          </form>
+          <form method="post" style="display:inline" onsubmit="return confirm('حذف القطعة نهائيًا؟')">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="delete_product">
+            <input type="hidden" name="product_id" value="{{ p['id'] }}">
+            <button class="btn btn-small btn-danger" type="submit">حذف</button>
+          </form>
         </div>
       </div>
-    {% else %}
-      <p style="color:#a89f91">لا توجد قطع بعد.</p>
     {% endfor %}
   </div>
 
-  <!-- ============ معلومات الوكيل ============ -->
+  <!-- معلومات الوكيل -->
   <h2>معلومات الوكيل</h2>
   <div class="panel">
     {% for n in notes %}
       <div class="item">
         <div class="meta">
           <b>{{ n['title'] }}</b>
-          <div class="desc" style="white-space:pre-wrap">{{ n['content'] }}</div>
+          <div>{{ n['content'] }}</div>
           <div class="item-actions">
             <a href="/admin?edit_note={{ n['id'] }}">تعديل</a>
-            <form method="post" onsubmit="return confirm('حذف هذه المعلومة؟')">
+            <form method="post" onsubmit="return confirm('حذف المعلومة؟')">
               <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
               <input type="hidden" name="action" value="delete_knowledge">
               <input type="hidden" name="note_id" value="{{ n['id'] }}">
@@ -286,8 +257,6 @@
           </div>
         </div>
       </div>
-    {% else %}
-      <p style="color:#a89f91">لا توجد معلومات بعد.</p>
     {% endfor %}
   </div>
 </div>
@@ -307,76 +276,38 @@ function compressImage(file, maxSize = 1200, quality = 0.8) {
         h = Math.round(h * ratio);
       }
       const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
+      canvas.width = w; canvas.height = h;
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
       canvas.toBlob((blob) => {
         if (!blob) return resolve(file);
-        const newName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
-        resolve(new File([blob], newName, { type: 'image/jpeg' }));
+        resolve(new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }));
       }, 'image/jpeg', quality);
     };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve(file);
-    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
     img.src = url;
   });
 }
-
 async function handleFiles(input) {
   const status = document.getElementById('status');
   const previews = document.getElementById('previews');
   previews.innerHTML = '';
-
   const files = Array.from(input.files || []);
-  if (!files.length) {
-    status.textContent = '';
-    return;
-  }
-
-  files.forEach(file => {
+  if (!files.length) return;
+  status.textContent = 'جاري ضغط الصور...';
+  const compressed = await Promise.all(files.map(f => compressImage(f)));
+  const dt = new DataTransfer();
+  compressed.forEach(f => dt.items.add(f));
+  input.files = dt.files;
+  compressed.forEach(file => {
     const img = document.createElement('img');
     img.src = URL.createObjectURL(file);
     previews.appendChild(img);
   });
-
-  status.textContent = 'جاري ضغط الصور لتحسين سرعة الرفع...';
-
-  try {
-    const compressed = await Promise.all(files.map(f => compressImage(f)));
-    const dt = new DataTransfer();
-    compressed.forEach(f => dt.items.add(f));
-    input.files = dt.files;
-
-    previews.innerHTML = '';
-    compressed.forEach(file => {
-      const img = document.createElement('img');
-      img.src = URL.createObjectURL(file);
-      previews.appendChild(img);
-    });
-
-    const totalKB = Math.round(compressed.reduce((s, f) => s + f.size, 0) / 1024);
-    status.textContent = `الصور جاهزة للرفع (${compressed.length} صورة — حوالي ${totalKB} كيلوبايت).`;
-  } catch (e) {
-    status.textContent = 'تم الإبقاء على الصور الأصلية.';
-  }
+  status.textContent = 'الصور جاهزة للرفع.';
 }
-
-document.querySelectorAll('.upload-form').forEach(form => {
-  form.addEventListener('submit', () => {
-    const btn = form.querySelector('button[type="submit"]');
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = 'جاري الحفظ... يرجى الانتظار';
-    }
-    const st = form.querySelector('#status');
-    if (st) st.textContent = 'جاري رفع الصور وحفظ القطعة...';
-  });
-});
 </script>
 </body>
-</html>
+              </html>
