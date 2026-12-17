@@ -29,10 +29,13 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.getenv("HTTPS", "0") == "1",
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
-    MAX_CONTENT_LENGTH=64 * 1024,
+    MAX_CONTENT_LENGTH=10 * 1024 * 1024,  # 10 MB كحد أقصى للرفع
 )
 
 MAX_FIELD = 2000
+UPLOAD_FOLDER = os.path.join(app.root_path, "static", "uploads")
+ALLOWED_EXT = {"png", "jpg", "jpeg", "webp"}
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 
 # ---------- قاعدة البيانات ----------
@@ -59,9 +62,15 @@ def init_db():
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
                 description TEXT NOT NULL,
-                price TEXT NOT NULL
+                price TEXT NOT NULL,
+                image TEXT NOT NULL DEFAULT ''
             )
         """)
+        # ترقية الجدول القديم لو موجود من غير عمود الصورة
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(products)")]
+        if "image" not in cols:
+            conn.execute("ALTER TABLE products ADD COLUMN image TEXT NOT NULL DEFAULT ''")
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS knowledge (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -72,6 +81,42 @@ def init_db():
         conn.commit()
     finally:
         conn.close()
+
+
+# ---------- الصور ----------
+def allowed_file(filename: str) -> bool:
+    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXT
+
+
+def save_product_image(file_storage):
+    """ترجع اسم الملف المحفوظ، أو '' لو مفيش صورة، أو None لو الامتداد غير مسموح."""
+    if not file_storage or not file_storage.filename:
+        return ""
+    if not allowed_file(file_storage.filename):
+        return None
+
+    ext = file_storage.filename.rsplit(".", 1)[1].lower()
+    filename = f"{secrets.token_hex(12)}.{ext}"
+    filepath = os.path.join(UPLOAD_FOLDER, filename)
+    file_storage.save(filepath)
+
+    # ضغط وتصغير الصورة تلقائيًا (لو Pillow متاحة) للحفاظ على المساحة والسرعة
+    try:
+        from PIL import Image
+        with Image.open(filepath) as img:
+            if img.mode not in ("RGB", "RGBA"):
+                img = img.convert("RGB")
+            img.thumbnail((1200, 1200))
+            if ext in ("jpg", "jpeg", "webp"):
+                if img.mode == "RGBA":
+                    img = img.convert("RGB")
+                img.save(filepath, quality=82, optimize=True)
+            else:
+                img.save(filepath, optimize=True)
+    except Exception:
+        pass
+
+    return filename
 
 
 # ---------- CSRF ----------
@@ -236,13 +281,19 @@ def admin():
             name = (request.form.get("name") or "").strip()[:200]
             description = (request.form.get("description") or "").strip()[:MAX_FIELD]
             price = (request.form.get("price") or "").strip()[:100]
+            image_file = request.files.get("image")
+
             if name and description and price:
-                conn.execute(
-                    "INSERT INTO products (name, description, price) VALUES (?, ?, ?)",
-                    (name, description, price),
-                )
-                conn.commit()
-                message = "تمت إضافة القطعة."
+                saved = save_product_image(image_file)
+                if saved is None:
+                    message = "صيغة الصورة غير مدعومة. استخدم PNG أو JPG أو WEBP."
+                else:
+                    conn.execute(
+                        "INSERT INTO products (name, description, price, image) VALUES (?, ?, ?, ?)",
+                        (name, description, price, saved),
+                    )
+                    conn.commit()
+                    message = "تمت إضافة القطعة بنجاح."
             else:
                 message = "يرجى تعبئة جميع حقول القطعة."
 
@@ -262,6 +313,11 @@ def admin():
     products = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
     notes = conn.execute("SELECT * FROM knowledge ORDER BY id DESC").fetchall()
     return render_template("admin.html", products=products, notes=notes, message=message)
+
+
+@app.errorhandler(413)
+def too_large(e):
+    return "حجم الملف أكبر من المسموح (10 ميجا).", 413
 
 
 init_db()
